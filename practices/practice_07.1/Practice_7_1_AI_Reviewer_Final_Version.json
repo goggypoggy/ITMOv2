@@ -1,0 +1,1132 @@
+{
+  "name": "Practice_7_1_AI_Reviewer_Final_Version",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "={{ $('Filter').item.json.body.issue.repository_url }}/pulls/{{ $('Filter').item.json.body.issue.number }}/files",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8c00671f-8625-4e7d-b6c3-7f146f373381",
+      "name": "List PR Files",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1216,
+        -32
+      ],
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "geucEQSO6ne8tFWZ",
+          "name": "Bearer Auth account 13"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch"
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1664,
+        -32
+      ],
+      "id": "6776e234-0a99-43ef-9e2d-131f716d794a",
+      "name": "Block Merge (default)"
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch"
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1664,
+        368
+      ],
+      "id": "e59a67bb-4e53-477a-b98e-948059adb408",
+      "name": "Block Merge (alt)"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a senior code reviewer. Review ONLY the changes below.\nEvery line is prefixed with its line number in the NEW version of the file.\nLines starting with \"+\" are added, lines starting with a space are unchanged context,\nlines starting with \"-\" are removed (they have no line number).\n\nReturn a JSON array of objects: {\"body\": \"<comment>\", \"line\": <integer>}.\n\"line\" MUST be a line number shown in the diff and should point exactly at the problematic line.\nComment only on real problems (bugs, security, performance, readability).\nIf there is nothing to comment on, return [].\n\nFILE: {{ $json.filename }}\n\nDIFF:\n{{ $json.annotated_patch }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": ""
+        }
+      },
+      "id": "2889a349-2d93-4143-beaa-058ebfaca565",
+      "name": "Block Review Agent (default)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        1888,
+        -128
+      ],
+      "typeVersion": 1.9
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a senior code reviewer. Review ONLY the changes below.\nEvery line is prefixed with its line number in the NEW version of the file.\nLines starting with \"+\" are added, lines starting with a space are unchanged context,\nlines starting with \"-\" are removed (they have no line number).\n\nReturn a JSON array of objects: {\"body\": \"<comment>\", \"line\": <integer>}.\n\"line\" MUST be a line number shown in the diff and should point exactly at the problematic line.\nComment only on real problems (bugs, security, performance, readability).\nIf there is nothing to comment on, return [].\n\nFILE: {{ $json.filename }}\n\nDIFF:\n{{ $json.annotated_patch }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": ""
+        }
+      },
+      "id": "edb185eb-7c2c-4bde-84e3-bfcc1e0b5820",
+      "name": "Block Review Agent (alt)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        1888,
+        368
+      ],
+      "typeVersion": 1.9
+    },
+    {
+      "parameters": {
+        "jsCode": "const headSha = $('Get PR Details (JSON)').first().json.head.sha;\nconst files = $('Annotate Diff').all();\nconst comments = [];\n\n$input.all().forEach((it, i) => {\n  const file = files[i].json;\n  const valid = new Set(file.valid_lines);\n  let list = it.json.output;\n  if (!Array.isArray(list)) list = list?.output ?? [];\n\n  for (const c of list) {\n    if (!c?.body || !valid.has(c.line)) continue;\n    comments.push({ json: {\n      body: c.body + '\\n\\n<!-- ai-review -->',\n      commit_id: headSha,\n      path: file.filename,\n      line: c.line,\n      side: 'RIGHT'\n    }});\n  }\n});\nreturn comments;"
+      },
+      "id": "74de2cc9-4f97-48c5-ad6c-cb76bede6698",
+      "name": "Prepare Inline Comments",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2240,
+        96
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "fcc89e3f-8549-4d23-ae61-d898d7c2fe23",
+              "leftValue": "={{ $json.body.comment.body.trim() }}",
+              "rightValue": "=/make_ai_review",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "14017920-0a1a-4c83-9462-5058dcc54ee2",
+              "leftValue": "={{ $json.body.comment.body.trim() }}",
+              "rightValue": "/make_other_ai_review",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "4635e0f8-8e40-4470-93fa-95a24b147125",
+              "leftValue": "={{ $json.body.comment.body.trim() }}",
+              "rightValue": "/reset_ai_review",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        -128,
+        384
+      ],
+      "id": "39a1431b-881b-42c0-a3a5-f7f2551152cc",
+      "name": "Filter",
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "goggypoggy",
+          "mode": "list",
+          "cachedResultName": "goggypoggy",
+          "cachedResultUrl": "https://github.com/goggypoggy"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ITMOv2",
+          "mode": "list",
+          "cachedResultName": "ITMOv2",
+          "cachedResultUrl": "https://github.com/goggypoggy/ITMOv2"
+        },
+        "events": [
+          "issue_comment"
+        ],
+        "options": {}
+      },
+      "id": "9b69d654-2a82-475f-a953-4690d8d85ae1",
+      "name": "GitHub Comment Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "position": [
+        -352,
+        384
+      ],
+      "webhookId": "c6a30e53-bda5-4922-87f3-8cdfb399a35f",
+      "notesInFlow": false,
+      "typeVersion": 1,
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Filter').item.json.body.comment.body }}",
+                    "rightValue": "=/make_ai_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "41b4cf75-4a0d-4477-a305-71f14d85c57e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "default model"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "994a45e1-7afe-456a-bd3c-fd8c16ccb713",
+                    "leftValue": "={{ $('Filter').item.json.body.comment.body }}",
+                    "rightValue": "=/make_other_ai_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "alternative model"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1216,
+        368
+      ],
+      "id": "f38776b2-c708-4dc4-9dee-f2273033244b",
+      "name": "Model Type Switch"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "JLo9JnwkYKhP7DsK",
+          "mode": "list",
+          "cachedResultName": "practice07.1 PR Id Table",
+          "cachedResultUrl": "/projects/292AjcvIGI3GY1wM/datatables/JLo9JnwkYKhP7DsK"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "pull_request_id": "={{ $('Filter').item.json.body.issue.id }}"
+          },
+          "matchingColumns": [
+            "pull_request_id"
+          ],
+          "schema": [
+            {
+              "id": "pull_request_id",
+              "displayName": "pull_request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        768,
+        -224
+      ],
+      "id": "1ee60516-aee5-42f4-a918-a1d3bfdc07ee",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "resource": "review",
+        "owner": {
+          "__rl": true,
+          "value": "goggypoggy",
+          "mode": "list",
+          "cachedResultName": "goggypoggy",
+          "cachedResultUrl": "https://github.com/goggypoggy"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ITMOv2",
+          "mode": "list",
+          "cachedResultName": "ITMOv2",
+          "cachedResultUrl": "https://github.com/goggypoggy/ITMOv2"
+        },
+        "pullRequestNumber": "={{ $('Filter').item.json.body.issue.number }}",
+        "event": "comment",
+        "body": "An AI Review is being created. Please wait.",
+        "additionalFields": {}
+      },
+      "id": "e9157a52-6140-464f-b25d-f60fffe83a82",
+      "name": "Post \"Review in work\" message",
+      "type": "n8n-nodes-base.github",
+      "position": [
+        768,
+        -32
+      ],
+      "webhookId": "4392c85d-31e9-4ebd-8f4d-d556cbb8f3e0",
+      "typeVersion": 1.1,
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "rowExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "JLo9JnwkYKhP7DsK",
+          "mode": "list",
+          "cachedResultName": "practice07.1 PR Id Table",
+          "cachedResultUrl": "/projects/292AjcvIGI3GY1wM/datatables/JLo9JnwkYKhP7DsK"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "pull_request_id",
+              "keyValue": "={{ $json.body.issue.id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        64
+      ],
+      "id": "83c56c59-88e7-4e2b-b844-9e3ccac9059c",
+      "name": "If row exists",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "review",
+        "owner": {
+          "__rl": true,
+          "value": "goggypoggy",
+          "mode": "list",
+          "cachedResultName": "goggypoggy",
+          "cachedResultUrl": "https://github.com/goggypoggy"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ITMOv2",
+          "mode": "list",
+          "cachedResultName": "ITMOv2",
+          "cachedResultUrl": "https://github.com/goggypoggy/ITMOv2"
+        },
+        "pullRequestNumber": "={{ $('Filter').item.json.body.issue.number }}",
+        "event": "comment",
+        "body": "An AI Review has already been created for this PR. Creation of another AI Review is denied.",
+        "additionalFields": {}
+      },
+      "id": "5126105a-3164-4ffd-ac61-594ea4851d40",
+      "name": "Post \"Review denied\" message",
+      "type": "n8n-nodes-base.github",
+      "position": [
+        768,
+        240
+      ],
+      "webhookId": "4392c85d-31e9-4ebd-8f4d-d556cbb8f3e0",
+      "typeVersion": 1.1,
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7cc27177-8e84-4a9e-aab7-d792732c7115",
+              "leftValue": "={{ $('If row exists').item.json }}",
+              "rightValue": "={{ {} }}",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        544,
+        64
+      ],
+      "id": "c759ef37-33ce-4789-8f75-9644b3636664",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4b1acb60-feaa-48d1-9f77-457a5805db08",
+              "leftValue": "={{ $json.body.comment.body.trim() }}",
+              "rightValue": "/reset_ai_review",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        96,
+        384
+      ],
+      "id": "3b59bcb9-4050-4000-beac-f808bdd5c1e0",
+      "name": "Check If Reset"
+    },
+    {
+      "parameters": {
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "JLo9JnwkYKhP7DsK",
+          "mode": "list",
+          "cachedResultName": "practice07.1 PR Id Table",
+          "cachedResultUrl": "/projects/292AjcvIGI3GY1wM/datatables/JLo9JnwkYKhP7DsK"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "pull_request_id",
+              "keyValue": "={{ $('Filter').item.json.body.issue.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        416
+      ],
+      "id": "05c084a1-f8c9-42d8-ac22-0c9910297905",
+      "name": "Delete row(s)"
+    },
+    {
+      "parameters": {
+        "resource": "review",
+        "owner": {
+          "__rl": true,
+          "value": "goggypoggy",
+          "mode": "list",
+          "cachedResultName": "goggypoggy",
+          "cachedResultUrl": "https://github.com/goggypoggy"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ITMOv2",
+          "mode": "list",
+          "cachedResultName": "ITMOv2",
+          "cachedResultUrl": "https://github.com/goggypoggy/ITMOv2"
+        },
+        "pullRequestNumber": "={{ $('Filter').item.json.body.issue.number }}",
+        "event": "comment",
+        "body": "You can now request an AI Review for this PR.",
+        "additionalFields": {}
+      },
+      "id": "c0cedd63-df4a-4cf1-9dc3-21c206fc7dd2",
+      "name": "Post \"Review available\" message",
+      "type": "n8n-nodes-base.github",
+      "position": [
+        544,
+        416
+      ],
+      "webhookId": "4392c85d-31e9-4ebd-8f4d-d556cbb8f3e0",
+      "typeVersion": 1.1,
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "anthropic/claude-haiku-4.5",
+          "mode": "list",
+          "cachedResultName": "anthropic/claude-haiku-4.5"
+        },
+        "options": {}
+      },
+      "id": "c3cc2eee-cb99-40c5-8048-d6fc1c675bd5",
+      "name": "claude-haiku-4.5",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        1888,
+        608
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "XPeajdP6gAdRsN75",
+          "name": "OpenAI account 6"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openai/gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "openai/gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "3e0b78ad-f51e-4618-a412-0b7d3dd8938a",
+      "name": "openai-gpt-5-mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        1888,
+        96
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "XPeajdP6gAdRsN75",
+          "name": "OpenAI account 6"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('GitHub Comment Trigger').first().json.body.issue.pull_request.url }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2026-03-10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Prepare Inline Comments').item.json }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2464,
+        96
+      ],
+      "id": "25f01e64-9495-4cd5-b370-4121fcc647db",
+      "name": "Create Comment in PR",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "geucEQSO6ne8tFWZ",
+          "name": "Bearer Auth account 13"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"title\": \"Response Schema\",\n  \"type\": \"array\",\n  \"items\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"body\": {\n        \"type\": \"string\"\n      },\n      \"line\": {\n        \"type\": \"integer\"\n      },\n      \"start_line\": {\n        \"type\": \"integer\"\n      }\n    },\n    \"required\": [\n      \"body\",\n      \"line\"\n    ]\n  }\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2160,
+        608
+      ],
+      "id": "6b6f053f-a161-4953-86ed-c55c85f96455",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Filter').last().json.body.issue.repository_url }}/pulls/{{ $('Filter').last().json.body.issue.number }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0b9dd23c-6a78-4ef0-9e97-eebf496b6fe7",
+      "name": "Get PR Details (JSON)",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        992,
+        -32
+      ],
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "geucEQSO6ne8tFWZ",
+          "name": "Bearer Auth account 13"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const f = item.json;\n  if (!f.patch) continue;\n  let newLine = 0;\n  const annotated = [];\n  const validLines = [];\n  for (const l of f.patch.split('\\n')) {\n    const m = l.match(/^@@ -\\d+(?:,\\d+)? \\+(\\d+)(?:,\\d+)? @@/);\n    if (m) { newLine = parseInt(m[1], 10); annotated.push(l); continue; }\n    if (l.startsWith('\\\\')) continue;\n    if (l.startsWith('-')) { annotated.push('     ' + l); continue; }\n    annotated.push(String(newLine).padStart(5) + ' ' + l);\n    validLines.push(newLine);\n    newLine++;\n  }\n  out.push({ json: { filename: f.filename, annotated_patch: annotated.join('\\n'), valid_lines: validLines } });\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -32
+      ],
+      "id": "7c5eed5f-2165-4eb8-b3f5-eb19bcdbf3a6",
+      "name": "Annotate Diff"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "goggypoggy",
+          "mode": "list",
+          "cachedResultName": "goggypoggy",
+          "cachedResultUrl": "https://github.com/goggypoggy"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ITMOv2",
+          "mode": "list",
+          "cachedResultName": "ITMOv2",
+          "cachedResultUrl": "https://github.com/ai-course-avito/ITMOv2"
+        },
+        "issueNumber": "={{ $('GitHub Comment Trigger').last().json.body.issue.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "ReviewedByAI"
+            }
+          ]
+        }
+      },
+      "id": "61b5136d-2467-40f4-bb20-45f4b1728d24",
+      "name": "Add Label to PR1",
+      "type": "n8n-nodes-base.github",
+      "position": [
+        2688,
+        96
+      ],
+      "webhookId": "70d2db56-965b-4f1f-817c-1fbb311320c0",
+      "typeVersion": 1,
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.body.issue.pull_request.url }}/comments?per_page=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        320,
+        608
+      ],
+      "id": "7790ccd3-819c-435e-bd01-c75d695bb09c",
+      "name": "Get All PR Comments",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "geucEQSO6ne8tFWZ",
+          "name": "Bearer Auth account 13"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all()\n  .filter(i => (i.json.body || '').includes('<!-- ai-review -->'))\n  .map(i => ({ json: { id: i.json.id } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        608
+      ],
+      "id": "4a7b6eee-dc05-4363-97de-f11c78b4e83b",
+      "name": "Filter For AI Review Comments"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ $('Filter').first().json.body.issue.repository_url }}/pulls/comments/{{ $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        768,
+        608
+      ],
+      "id": "9a5c71f1-60d1-4666-a02d-f312b87c1bdc",
+      "name": "Delete Comment",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "geucEQSO6ne8tFWZ",
+          "name": "Bearer Auth account 13"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Check If Reset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub Comment Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post \"Review in work\" message": {
+      "main": [
+        [
+          {
+            "node": "Get PR Details (JSON)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List PR Files": {
+      "main": [
+        [
+          {
+            "node": "Annotate Diff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Model Type Switch": {
+      "main": [
+        [
+          {
+            "node": "Block Merge (default)",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Block Merge (alt)",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Block Merge (default)": {
+      "main": [
+        [
+          {
+            "node": "Block Review Agent (default)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block Merge (alt)": {
+      "main": [
+        [
+          {
+            "node": "Block Review Agent (alt)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block Review Agent (default)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Inline Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block Review Agent (alt)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Inline Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Inline Comments": {
+      "main": [
+        [
+          {
+            "node": "Create Comment in PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If row exists": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post \"Review in work\" message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Model Type Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post \"Review denied\" message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If Reset": {
+      "main": [
+        [
+          {
+            "node": "If row exists",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete row(s)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get All PR Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete row(s)": {
+      "main": [
+        [
+          {
+            "node": "Post \"Review available\" message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "claude-haiku-4.5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Block Review Agent (alt)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "openai-gpt-5-mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Block Review Agent (default)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Block Review Agent (default)",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "Block Review Agent (alt)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PR Details (JSON)": {
+      "main": [
+        [
+          {
+            "node": "List PR Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Annotate Diff": {
+      "main": [
+        [
+          {
+            "node": "Block Merge (default)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Block Merge (alt)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Comment in PR": {
+      "main": [
+        [
+          {
+            "node": "Add Label to PR1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All PR Comments": {
+      "main": [
+        [
+          {
+            "node": "Filter For AI Review Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter For AI Review Comments": {
+      "main": [
+        [
+          {
+            "node": "Delete Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Comment": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c78dacbb-e032-4ce8-906b-3c1b2e58b8bf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "68dbbb4e8fa686c3fd4e9982ade6836edb66976f207553e7ac22df961581c78c"
+  },
+  "nodeGroups": [],
+  "id": "LgjPyEkU68HFzAmX",
+  "tags": []
+}
