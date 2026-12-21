@@ -15,6 +15,9 @@
         },
         "anthropic/claude-sonnet-4": {
           "name": "anthropic/claude-sonnet-4"
+        },
+        "anthropic/claude-sonnet-5.5": {
+          "name": "anthropic/claude-sonnet-5.5"
         }
       }
     }

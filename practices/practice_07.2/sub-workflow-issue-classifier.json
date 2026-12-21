@@ -1,0 +1,139 @@
+{
+  "name": "Sub-workflow — Issue Classifier",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "title"
+            },
+            {
+              "name": "body"
+            }
+          ]
+        }
+      },
+      "id": "2e9051e8-3d9c-4c4d-bfdc-ec8419eef918",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1648,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI classifier for GitHub Issues in a software development project.\nYour task is to analyze the Issue title and body and classify it as exactly one of the following types: bug, task, feature, or unknown.\nUse bug for broken behavior or errors, task for a concrete implementation or maintenance request, and feature for a request to add new functionality.\nUse unknown when the Issue is vague, ambiguous, or does not contain enough information for a reliable classification, and provide a confidence score between 0 and 1.\n\nIssue title:\n{{ $json.title || '' }}\n\nIssue body:\n{{ $json.body || '' }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "6ebf4661-6a69-4fd7-bc27-89272d54c04d",
+      "name": "Classify GitHub Issue",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1968,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"type\": \"bug\",\n  \"confidence\": 0.94,\n  \"reason\": \"The issue describes an application crash after login.\"\n}"
+      },
+      "id": "742e4ba0-91cf-4395-b39f-652da326edbc",
+      "name": "Issue Classification Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        2112,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "72203325-0c11-44ec-97f9-f63a008129f9",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1968,
+        1040
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "XPeajdP6gAdRsN75",
+          "name": "OpenAI account 6"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Execute Workflow Trigger": [
+      {
+        "json": {
+          "title": "App crashes when it opens a .bmp",
+          "body": "I wanted to load an image into the editor, .bmp is listed as one of the supported types. When I attempt to load one in, the app crashes instantly."
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Classify GitHub Issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify GitHub Issue",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Issue Classification Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Classify GitHub Issue",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8c1c5b92-eee4-4089-909f-81c1eee7cde7",
+  "meta": {
+    "instanceId": "68dbbb4e8fa686c3fd4e9982ade6836edb66976f207553e7ac22df961581c78c"
+  },
+  "nodeGroups": [],
+  "id": "pyX2EVrZjsC0lOE1",
+  "tags": []
+}

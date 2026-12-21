@@ -1,0 +1,571 @@
+{
+  "name": "Practice 7.2 — GitHub Issue Classifier",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "action-opened",
+              "leftValue": "={{ $json.is_new_issue }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "69df3d02-d227-4461-8e8b-9f9248cfb01a",
+      "name": "IF — Issue Was Opened",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json.body ?? $json;\nconst issue = payload.issue;\nconst repository = payload.repository;\n\nif (!issue || !repository) {\n  throw new Error('GitHub webhook payload does not contain issue or repository');\n}\n\nreturn [{\n  json: {\n    owner: repository.owner?.login ?? repository.owner?.name,\n    repo: repository.name,\n    issue_number: issue.number,\n    issue_id: issue.id,\n    title: issue.title ?? '',\n    body: issue.body ?? '',\n    html_url: issue.html_url ?? '',\n    author: issue.user?.login ?? 'unknown',\n    author_association: issue.author_association ?? 'NONE',\n    action: payload.action\n  }\n}];"
+      },
+      "id": "50750108-05ff-4c3d-88d5-5153c221494c",
+      "name": "Normalize Issue Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pyX2EVrZjsC0lOE1",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/pyX2EVrZjsC0lOE1",
+          "cachedResultName": "Sub-workflow — Issue Classifier"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "title": "={{ $json.title }}",
+            "body": "={{ $json.body }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "895189cb-b24b-4f1e-a98d-9c900cece0e7",
+      "name": "Execute Issue Classifier",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const issue = $('Normalize Issue Data').first().json;\nconst result = $json;\nconst classification = result.output ?? result;\n\nreturn [{\n  json: {\n    ...issue,\n    classification: {\n      type: classification.type ?? 'unknown',\n      confidence: Number(classification.confidence ?? 0),\n      reason: classification.reason ?? ''\n    }\n  }\n}];"
+      },
+      "id": "f0dcaa92-5caa-48de-a736-e20a4f2b08a5",
+      "name": "Merge Issue and Classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "reliable-classification",
+              "leftValue": "={{ ['bug', 'task', 'feature'].includes($json.classification.type) && Number($json.classification.confidence) >= 0.8 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a7452bb2-85a2-4008-a73f-2fa3828132d9",
+      "name": "IF — Reliable Classification",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1264,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.classification.type }}",
+                    "rightValue": "bug",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "bug"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.classification.type }}",
+                    "rightValue": "task",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "task"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.classification.type }}",
+                    "rightValue": "feature",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "feature"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e787f13e-60d7-48fa-b98b-c312fb0663c8",
+      "name": "Switch — Issue Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1520,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.owner }}/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"bug\"]}",
+        "options": {}
+      },
+      "id": "f91d6aac-4a27-4fcb-9da1-8279e6de571d",
+      "name": "GitHub — Add bug Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1808,
+        0
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.owner }}/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"task\"]}",
+        "options": {}
+      },
+      "id": "e646f0b9-6523-4469-af71-da136a5b5482",
+      "name": "GitHub — Add task Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1808,
+        160
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.owner }}/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"feature\"]}",
+        "options": {}
+      },
+      "id": "48ac5e70-29de-4888-a54d-1e14a602d699",
+      "name": "GitHub — Add feature Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1808,
+        320
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.owner }}/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"needs-triage\"]}",
+        "options": {}
+      },
+      "id": "d8496004-7f1f-4cf7-b14b-657510ac12b6",
+      "name": "GitHub — Add needs-triage Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        400
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "goggypoggy",
+          "mode": "list",
+          "cachedResultName": "goggypoggy",
+          "cachedResultUrl": "https://github.com/goggypoggy"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ITMOv2",
+          "mode": "list",
+          "cachedResultName": "ITMOv2",
+          "cachedResultUrl": "https://github.com/goggypoggy/ITMOv2"
+        },
+        "events": [
+          "issues"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        224
+      ],
+      "id": "01b6db43-3bd6-4335-a8d9-ca00d6002253",
+      "name": "Github Trigger",
+      "webhookId": "81d691de-3c0e-4e7a-b9d6-102c66b38582",
+      "credentials": {
+        "githubApi": {
+          "id": "5BynelBkPvppg86e",
+          "name": "GitHub account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const input = $json;\nconst payload = input.body ?? input;\nconst issue = payload.issue ?? input.issue;\n\nif (!issue) {\n  return {};\n}\n\nconst createdAt = Date.parse(issue.created_at);\nconst updatedAt = Date.parse(issue.updated_at);\n\nif (Number.isNaN(createdAt) || Number.isNaN(updatedAt)) {\n  return {\n    json: {\n      ...input,\n      is_new_issue: false,\n      detection_reason: 'Missing or invalid created_at/updated_at'\n    }\n  };\n}\n\n// Допускаем разницу максимум 60 секунд.\nconst differenceInSeconds = Math.abs(updatedAt - createdAt);\nconst isNewIssue = differenceInSeconds <= 60;\n\nreturn {\n    json: {\n      ...input,\n      is_new_issue: isNewIssue,\n      issue_created_at: issue.created_at,\n      issue_updated_at: issue.updated_at,\n      difference_in_seconds: differenceInSeconds,\n      detection_reason: isNewIssue\n        ? 'created_at and updated_at are close'\n        : 'created_at and updated_at differ'\n    }\n  };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        224
+      ],
+      "id": "b5af2f8f-70ff-4eb1-850a-822df3f715cf",
+      "name": "Detect New Issue"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "IF — Issue Was Opened": {
+      "main": [
+        [
+          {
+            "node": "Normalize Issue Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Issue Data": {
+      "main": [
+        [
+          {
+            "node": "Execute Issue Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Issue Classifier": {
+      "main": [
+        [
+          {
+            "node": "Merge Issue and Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Issue and Classification": {
+      "main": [
+        [
+          {
+            "node": "IF — Reliable Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF — Reliable Classification": {
+      "main": [
+        [
+          {
+            "node": "Switch — Issue Type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GitHub — Add needs-triage Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch — Issue Type": {
+      "main": [
+        [
+          {
+            "node": "GitHub — Add bug Label",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GitHub — Add task Label",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GitHub — Add feature Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Github Trigger": {
+      "main": [
+        [
+          {
+            "node": "Detect New Issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect New Issue": {
+      "main": [
+        [
+          {
+            "node": "IF — Issue Was Opened",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ef8f23f7-c335-47a7-af5a-e1b887342aa3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "68dbbb4e8fa686c3fd4e9982ade6836edb66976f207553e7ac22df961581c78c"
+  },
+  "nodeGroups": [],
+  "id": "zZh0W5awws6F0pHk",
+  "tags": []
+}
